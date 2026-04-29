@@ -1,0 +1,393 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://travel-agent.local/schemas/plan-handoff.schema.json",
+  "title": "TravelPlanHandoff",
+  "description": "Structured intermediate payload that mirrors the plan's actual content for HTML generation. POPULATION RULE: only include a key if the corresponding content exists in the source Markdown plan or user-provided plan text. Omit keys (do not set null or empty array) for sections the plan does not cover — the HTML renderer will skip absent keys entirely. Never use this schema to pad, infer, or invent sections not present in the source plan. Hard facts (confirmation numbers, live fares, real-time prices) must never be fabricated; use 待确认 only for a specific unknown within an otherwise present block.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "documentTitle": {
+      "type": "string",
+      "description": "Trip title as it appears in the plan heading, e.g. 'Seoul 4 Days 3 Nights — Full Plan'. Always populate."
+    },
+    "planMode": {
+      "type": "string",
+      "enum": [
+        "quick_sketch",
+        "full_plan",
+        "inspiration",
+        "booked_dashboard",
+        "pre_departure",
+        "during_trip",
+        "post_trip",
+        "other"
+      ],
+      "description": "Mirrors the route the tour_planner skill took. Always populate."
+    },
+    "meta": {
+      "$ref": "#/$defs/metaBlock",
+      "description": "Origin, destination, party size. Populate from whatever the plan states; omit fields not mentioned."
+    },
+    "dates": {
+      "$ref": "#/$defs/datesBlock",
+      "description": "Populate only if the plan mentions dates or a recommended travel window. Omit entirely if the plan has no date information."
+    },
+    "quickStats": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "value"],
+        "properties": {
+          "label": { "type": "string" },
+          "value": { "type": "string" },
+          "hint": { "type": "string" }
+        }
+      },
+      "description": "Stats bar items. Include only stats that appear in the plan (duration, flight time, transport mode, budget range, visa status, etc.). Do not manufacture stats absent from the plan."
+    },
+    "itineraryDays": {
+      "type": "array",
+      "description": "Day-by-day schedule. Populate when the plan includes a daily itinerary. Omit if the plan only provides a high-level sketch without daily breakdown.",
+      "items": { "$ref": "#/$defs/itineraryDay" }
+    },
+    "food": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/foodItem" },
+      "description": "Food guide cards. Populate only if the plan explicitly lists food recommendations. Omit if food is only mentioned inline within itinerary entries."
+    },
+    "stays": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/stayItem" },
+      "description": "Accommodation cards. Populate only if the plan includes a dedicated hotel/area recommendation section. Omit if lodging is not covered."
+    },
+    "gettingAround": {
+      "type": "array",
+      "maxItems": 6,
+      "items": { "$ref": "#/$defs/transportMode" },
+      "description": "Transport mode comparison. Populate only if the plan covers transport options. Omit if transport is not discussed."
+    },
+    "budgetRough": {
+      "$ref": "#/$defs/budgetRoughBlock",
+      "description": "Simple per-category cost estimates. Populate when the plan gives rough cost ranges without a full low/mid/high table. Omit if no cost information is in the plan."
+    },
+    "budgetBands": {
+      "$ref": "#/$defs/budgetBandsBlock",
+      "description": "Three-tier budget table (low/mid/high). Populate only when the plan provides a structured budget breakdown. Takes precedence over budgetRough if both are applicable."
+    },
+    "weather": {
+      "$ref": "#/$defs/weatherBlock",
+      "description": "Weather and packing notes. Populate only if the plan includes a weather or season section. Omit if weather is not covered."
+    },
+    "visa": {
+      "$ref": "#/$defs/visaBlock",
+      "description": "Visa / entry requirements. Populate only if the plan addresses visa info. Omit if not mentioned."
+    },
+    "tips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["topic", "points"],
+        "properties": {
+          "topic": { "type": "string" },
+          "points": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "description": "Practical tips. Populate only if the plan has a tips or practical info section. Only include topics present in the plan."
+    },
+    "routeFlow": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Day-by-day place chain, e.g. '✈️ Airport → 🏯 Palace → 🏨 Hotel'. Populate only if the plan includes a route overview or summary block."
+    },
+    "flags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Key warnings or caveats from the plan (visa deadlines, booking timing, weather risks). Populate only items explicitly stated in the plan. Do not generate generic travel warnings."
+    },
+    "backupIdeas": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Alternative plans or rainy-day options. Populate only if the plan mentions contingencies."
+    },
+    "risksOrOpenQuestions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Open questions or non-fatal caveats from the plan. Omit if not present."
+    },
+    "nextSteps": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Booking checklist or action items. Populate only if the plan includes a checklist or 'next steps' section."
+    },
+    "bookedDashboard": {
+      "$ref": "#/$defs/bookedDashboardBlock",
+      "description": "Used only when planMode=booked_dashboard and the user has confirmed bookings to display. Omit for planning-phase plans."
+    },
+    "preDepartureChecklist": {
+      "$ref": "#/$defs/preDepartureBlock",
+      "description": "Used only when planMode=pre_departure. Omit for planning-phase plans."
+    }
+  },
+  "required": ["documentTitle", "planMode"],
+  "$defs": {
+    "metaBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Populate only fields mentioned in the plan. Omit the entire block if none apply.",
+      "properties": {
+        "origin": { "type": "string" },
+        "destination": { "type": "string" },
+        "party": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adults": { "type": "integer", "minimum": 0 },
+            "children": { "type": "integer", "minimum": 0 },
+            "notes": { "type": "string" }
+          }
+        },
+        "prefs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "visaOrDocsNote": { "type": "string" }
+      }
+    },
+    "datesBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["tbd", "range", "approximate", "fixed"]
+        },
+        "rangeText": {
+          "type": "string",
+          "description": "Concrete or fuzzy date range as stated in the plan."
+        },
+        "note": {
+          "type": "string",
+          "description": "Freeform note from the plan, e.g. 'best window: late March to mid April'."
+        }
+      }
+    },
+    "visaBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "Lead sentence from the plan's visa section."
+        },
+        "items": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Sub-bullets from the plan's visa section. Only include items the plan states."
+        }
+      }
+    },
+    "weatherBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sectionLabel": {
+          "type": "string",
+          "description": "Context label, e.g. 'April reference' or 'Spring season'."
+        },
+        "tempRange": { "type": "string" },
+        "bullets": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Key weather facts from the plan (rain days, UV, humidity, etc.)."
+        },
+        "packSuggestions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Packing items mentioned in the plan."
+        },
+        "seasonalNotes": {
+          "type": "string",
+          "description": "Seasonal highlights from the plan, e.g. cherry blossom or foliage timing."
+        }
+      }
+    },
+    "itineraryDay": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dayHeading": {
+          "type": "string",
+          "description": "e.g. 'Day 1 — Arrival & Old Seoul Soul'."
+        },
+        "regionOrTheme": {
+          "type": "string",
+          "description": "Day subtitle or theme from the plan."
+        },
+        "entries": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Bullet entries for Quick Sketch days (no timed blocks)."
+        },
+        "blocks": {
+          "type": "array",
+          "description": "Timed activity blocks for Full Plan days. Only include blocks the plan specifies.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "detail"],
+            "properties": {
+              "timeOrSlot": { "type": "string" },
+              "title": { "type": "string" },
+              "detail": { "type": "string" },
+              "tags": {
+                "type": "array",
+                "items": { "type": "string" },
+                "maxItems": 6
+              }
+            }
+          }
+        }
+      }
+    },
+    "budgetRoughBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "perPerson": { "type": "boolean" },
+        "currency": { "type": "string" },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "text"],
+            "properties": {
+              "label": { "type": "string" },
+              "text": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "budgetBandsBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "currency": { "type": "string" },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["category", "low", "mid", "high"],
+            "properties": {
+              "category": { "type": "string" },
+              "low": { "type": "string" },
+              "mid": { "type": "string" },
+              "high": { "type": "string" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "total": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "low": { "type": "string" },
+            "mid": { "type": "string" },
+            "high": { "type": "string" }
+          }
+        }
+      }
+    },
+    "foodItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "localName": { "type": "string" },
+        "blurb": { "type": "string" },
+        "where": { "type": "string" },
+        "priceHint": { "type": "string" }
+      }
+    },
+    "stayItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "area": { "type": "string" },
+        "why": { "type": "string" },
+        "pricePerNightHint": { "type": "string" }
+      }
+    },
+    "transportMode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "type": "string" },
+        "recommended": { "type": "boolean" },
+        "pros": { "type": "array", "items": { "type": "string" } },
+        "cons": { "type": "array", "items": { "type": "string" } },
+        "costHint": { "type": "string" }
+      }
+    },
+    "bookedDashboardBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tripName": { "type": "string" },
+        "dateRange": { "type": "string" },
+        "flights": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": true }
+        },
+        "hotels": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": true }
+        },
+        "activities": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": true }
+        },
+        "documents": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "actionItems": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "preDepartureBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "documents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "item": { "type": "string" },
+              "done": { "type": "boolean" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "packing": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "usefulInfo": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
